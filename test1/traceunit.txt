@@ -1,0 +1,8 @@
+3 MUL0 F4 F1 F2 LD0 - No Yes
+4 MUL0 F4 F1 F2 LD0 - No Yes
+5 MUL0 F4 F1 F2 LD0 - No Yes
+6 MUL0 F4 F1 F2 LD0 - No Yes
+7 MUL0 F4 F1 F2 - - Yes Yes
+8 MUL0 F4 F1 F2 - - No No
+9 MUL0 F4 F1 F2 - - No No
+10 MUL0 F4 F1 F2 - - No No

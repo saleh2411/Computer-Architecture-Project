@@ -1,0 +1,153 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\setlist{noitemsep,topsep=2pt,beginpenalty=10000}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Scoreboard Simulator}\\[4pt]
+Computer Architecture (0512-4461), project documentation\\[8pt]
+Student 1: Saleh Khalil, ID: 213310485\\
+Student 2: [NAME\_2], ID: [ID\_2]
+\end{center}
+
+\section{General description}
+
+The program \code{sim.exe} simulates a floating point processor that uses the scoreboard
+algorithm. It reads a configuration file and a memory image, runs the program in the memory one
+clock cycle at a time until HALT, and writes the final memory, the final registers and two trace
+files:
+
+\begin{center}
+\small\code{sim.exe cfg.txt memin.txt memout.txt regout.txt traceinst.txt traceunit.txt}
+\end{center}
+
+The processor has 16 single precision registers, an instruction queue of 16 places, a memory of
+4096 words, and six types of functional units: LD, ST, ADD, SUB, MUL and DIV. The number of units
+of each type and their delays are taken from \code{cfg.txt}.
+
+Instructions are issued in program order, but they can execute and finish out of order.
+The scoreboard makes instructions wait when there is a hazard:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Hazard & The instruction waits in & It continues in the cycle after \\
+\midrule
+Structural (no free unit) & Issue & Write Result of the busy unit \\
+WAW & Issue & Write Result of the earlier instruction \\
+RAW & Read Operands & Write Result of the producer \\
+Same memory address & Read Operands & Write Result of the earlier LD or ST \\
+WAR & Write Result & Read Operands of the earlier instruction \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{The code}
+
+The Visual Studio solution is \code{sim.sln}. The source files are in the folder \code{sim}:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+File & Content \\
+\midrule
+\code{sim.h} & constants and data structures \\
+\code{main.c} & gets the file names and runs the simulation \\
+\code{files.c} & reads the input files and writes the output files \\
+\code{scoreboard.c} & the simulation of the processor \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Data structures.} They follow the three tables of the scoreboard:
+\begin{itemize}
+\item \code{Unit}: functional unit status, with the fields Busy, Fi, Fj, Fk, Qj, Qk, Rj and Rk.
+\item \code{InstStatus}: instruction status, with the cycle of every stage (one line of \code{traceinst.txt}).
+\item \code{reg\_unit}: register result status, the unit that will write each register.
+\end{itemize}
+The struct \code{Sim} holds these tables together with the configuration, the registers, the memory
+and the instruction queue.
+
+\textbf{One clock cycle.} The function \code{run} repeats these steps in every cycle:
+\begin{enumerate}
+\item If the traced unit is busy, write its line to \code{traceunit.txt}.
+\item Mark the units that finished executing and have no WAR hazard. They will write in this cycle.
+\item Read Operands: units with Rj = Rk = Yes and no memory conflict read their operands and start.
+\item Issue: give the first instruction in the queue to a free unit, if there is no WAW hazard.
+\item Write Result: the marked units write, update the units that wait for them, and become free.
+\item Fetch: put the next instruction in the queue, if there is room.
+\end{enumerate}
+The hazards are checked before the results are written. So a result that is written in one cycle can
+be used only in the next cycle.
+
+\textbf{Choices we made} where the project definition leaves a choice:
+\begin{itemize}
+\item An LD or ST waits in Read Operands if an earlier access to the same address is not finished
+and at least one of the two is ST. ST writes to the memory in Write Result.
+\item In \code{traceunit.txt}, a register or unit that does not exist is written as \code{-}. An
+operand that is not used is ready (Yes) until Read Operands, and then No.
+\item A line in \code{traceunit.txt} shows the unit at the start of the cycle, as in the official example.
+\item The input is assumed to be valid.
+\end{itemize}
+
+\section{Tests}
+
+Every test is a short program with its own configuration. We compared all four output files with the
+expected files. The expected results were worked out by hand from the rules above. The three test
+folders in this submission are:
+
+\begin{center}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{0.48\linewidth}>{\raggedright\arraybackslash}p{0.32\linewidth}}
+\toprule
+Folder & What it tests & Configuration \\
+\midrule
+\code{test1} & Every hazard from the table above in one program. & One unit of each type. \\
+\code{test2} & The same memory address: LD after ST, ST after LD, ST after ST, and LD after LD,
+which does not wait. & Two LD units and two ST units. \\
+\code{test3} & A small real program: the dot product of two vectors, divided by 3. Uses all six unit
+types. & Two LD units and two MUL units, one of every other type. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+As an example, these are the cycles of \code{test1}. The delays are LD 4, ST 2, ADD 2 and MUL 3.
+
+\begin{center}
+\small
+\begin{tabular}{lcccc>{\raggedright\arraybackslash}p{0.38\linewidth}}
+\toprule
+Instruction & Issue & Read & Execute & Write & Why it waited \\
+ & & Operands & end & Result & \\
+\midrule
+\code{LD F1, [20]} & 1 & 2 & 5 & 6 & \\
+\code{MULT F4, F1, F2} & 2 & 7 & 9 & 10 & RAW: F1 is written in cycle 6 \\
+\code{ADD F2, F5, F6} & 3 & 4 & 5 & 8 & WAR: MULT reads the old F2 in cycle 7 \\
+\code{ADD F4, F3, F5} & 11 & 12 & 13 & 14 & Structural until cycle 8, then WAW on F4 until cycle 10 \\
+\code{ST F4, [30]} & 12 & 15 & 16 & 17 & RAW: F4 is written in cycle 14 \\
+\code{LD F7, [30]} & 13 & 18 & 21 & 22 & Same address: ST writes in cycle 17 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We also ran these tests, which are not part of the submission:
+\begin{itemize}
+\item The official example and the two scoreboard examples from the lectures, compared with the results
+given there.
+\item A separate test for RAW, WAR, WAW and busy units.
+\item A separate test for LD after ST, ST after LD and ST after ST to the same address.
+\item A full instruction queue, an instruction after HALT (it must not run), and four units that write
+in the same cycle.
+\end{itemize}
+
+In all the tests, the output files were the same as the expected files.
+
+\end{document}

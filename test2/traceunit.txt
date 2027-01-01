@@ -1,0 +1,15 @@
+2 ST0 - - F1 - - Yes Yes
+3 ST0 - - F1 - - No No
+4 ST0 - - F1 - - No No
+5 ST0 - - F1 - - No No
+6 ST0 - - F1 - - No No
+8 ST0 - - F5 - - Yes Yes
+9 ST0 - - F5 - - Yes Yes
+10 ST0 - - F5 - - Yes Yes
+11 ST0 - - F5 - - Yes Yes
+12 ST0 - - F5 - - Yes Yes
+13 ST0 - - F5 - - Yes Yes
+14 ST0 - - F5 - - No No
+15 ST0 - - F5 - - No No
+16 ST0 - - F5 - - No No
+17 ST0 - - F5 - - No No
